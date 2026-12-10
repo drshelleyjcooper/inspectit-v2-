@@ -3213,6 +3213,7 @@ function renderVehList(root) {
       <div class="page-head"><h1>Vehicles</h1><p>All vehicles belonging to your company or individual account.</p></div>
       <div style="display:flex; gap:10px; flex-wrap:wrap;">
         <button class="report" id="vehReportBtn" style="padding:10px 14px;">Spend report</button>
+        <button class="report" id="vehFlagBtn" style="padding:10px 14px;" data-perm="vehicle_inspections:view" title="Flagged inspection items across all vehicles">Flag report</button>
         <button class="primary" id="vehAddBtn" data-perm="vehicles:create">+ Add vehicle</button>
       </div>
     </div>`;
@@ -3230,6 +3231,7 @@ function renderVehList(root) {
   const a1 = $("vehAddBtn"); if (a1) a1.onclick = () => vehOpenForm(null);
   const a2 = $("vehAddEmpty"); if (a2) a2.onclick = () => vehOpenForm(null);
   const rb = root.querySelector("#vehReportBtn"); if (rb) rb.onclick = () => rmPickRange(r => rmPrintAllVehicles(r));
+  const fb = root.querySelector("#vehFlagBtn"); if (fb) fb.onclick = () => rmPickRange(r => fgPrintAll("vehicle", r));
   root.querySelectorAll("[data-veh-report]").forEach(b => b.onclick = () => { const v = getVehicles().find(x => x.id === b.dataset.vehReport); if (v) rmPickRange(r => rmPrintVehicle(v, r)); });
   root.querySelectorAll("[data-veh-edit]").forEach(b => b.onclick = () => vehOpenForm(b.dataset.vehEdit));
   root.querySelectorAll("[data-veh-del]").forEach(b => b.onclick = () => vehDelete(b.dataset.vehDel));
@@ -3457,7 +3459,7 @@ function vehCard(v) {
       <div class="veh-actions">
         <div class="veh-tools">${tools}</div>
         <div class="veh-edit-row">
-          <button class="report" data-veh-report="${v.id}" title="Repairs & maintenance spend report">Report</button>
+          <button class="report" data-veh-report="${v.id}" title="Repairs, maintenance & flagged items report">Report</button>
           <button class="ghost" data-perm="vehicles:edit" data-veh-edit="${v.id}">Edit</button>
           <button class="danger" data-perm="vehicles:delete" data-veh-del="${v.id}">Delete</button>
         </div>
@@ -4440,6 +4442,7 @@ function renderPropList(root) {
       <div class="page-head"><h1>Properties</h1><p>All properties belonging to your company or individual account.</p></div>
       <div style="display:flex; gap:10px; flex-wrap:wrap;">
         <button class="report" id="propReportBtn" style="padding:10px 14px;">Spend report</button>
+        <button class="report" id="propFlagBtn" style="padding:10px 14px;" data-perm="property_inspections:view" title="Flagged inspection items across all properties">Flag report</button>
         <button class="primary" id="propAddBtn" data-perm="properties:create">+ Add property</button>
       </div>
     </div>`;
@@ -4457,6 +4460,7 @@ function renderPropList(root) {
   const a1 = $("propAddBtn"); if (a1) a1.onclick = () => propOpenForm(null);
   const a2 = $("propAddEmpty"); if (a2) a2.onclick = () => propOpenForm(null);
   const rb = root.querySelector("#propReportBtn"); if (rb) rb.onclick = () => rmPickRange(r => rmPrintAllProperties(r));
+  const fb = root.querySelector("#propFlagBtn"); if (fb) fb.onclick = () => rmPickRange(r => fgPrintAll("property", r));
   root.querySelectorAll("[data-prop-report]").forEach(b => b.onclick = () => { const p = getProperties().find(x => x.id === b.dataset.propReport); if (p) rmPickRange(r => rmPrintProperty(p, r)); });
   root.querySelectorAll("[data-prop-edit]").forEach(b => b.onclick = () => propOpenForm(b.dataset.propEdit));
   root.querySelectorAll("[data-prop-del]").forEach(b => b.onclick = () => propDelete(b.dataset.propDel));
@@ -4511,7 +4515,7 @@ function propCard(p) {
       <div class="veh-actions">
         <div class="veh-tools">${tools}</div>
         <div class="veh-edit-row">
-          <button class="report" data-prop-report="${p.id}" title="Repairs, maintenance & projects spend report">Report</button>
+          <button class="report" data-prop-report="${p.id}" title="Repairs, maintenance, projects & flagged items report">Report</button>
           <button class="ghost" data-perm="properties:edit" data-prop-edit="${p.id}">Edit</button>
           <button class="danger" data-perm="properties:delete" data-prop-del="${p.id}">Delete</button>
         </div>
@@ -7377,7 +7381,8 @@ function rmPickRange(run) {
     run(range);
   };
 }
-function rmOpenReport(title, sub, inner) {
+function rmOpenReport(title, sub, inner, opts) {
+  opts = opts || {};
   const w = window.open("", "_blank");
   if (!w) { alert("Allow pop-ups to view the report."); return; }
   const prof = getProfile() || {};
@@ -7397,10 +7402,18 @@ function rmOpenReport(title, sub, inner) {
       .vtoolbar .vt-title{font-weight:700;font-size:13px;} .vtoolbar .vt-spacer{flex:1;}
       .vtoolbar button{font:inherit;font-size:13px;font-weight:600;cursor:pointer;border:0;border-radius:7px;padding:7px 14px;background:#fff;color:#2c4a7c;}
       .vtoolbar button.vt-close{background:rgba(255,255,255,.16);color:#fff;}
-      @media print{body{margin:0.5in;} .no-print{display:none !important;}}
+      .fb{display:inline-block;font-size:11px;font-weight:700;color:#fff;border-radius:9px;padding:1px 8px;white-space:nowrap;}
+      .fb.defect{background:#c62828;} .fb.attn{background:#ef6c00;} .fb.ok{background:#2e7d32;}
+      .fix{color:#2e7d32;font-size:12px;} .fix b{font-weight:700;}
+      .fcount{font-size:13px;margin:0 0 6px;}
+      table.t th{text-align:left;padding:0;border-bottom:1px solid #c9d2df;}
+      table.t th button{all:unset;cursor:pointer;display:block;padding:5px 8px;font-weight:700;color:#6b7280;}
+      table.t th button:focus-visible{outline:2px solid #2c4a7c;outline-offset:-2px;}
+      table.t th .arr{font-size:10px;margin-left:3px;}
+      @media print{body{margin:0.5in;} .no-print{display:none !important;} table.t th .arr{display:none;}}
     </style></head><body>
     <div class="vtoolbar no-print">
-      <span class="vt-title">Spend report — PDF preview</span>
+      <span class="vt-title">${esc(opts.label || "Spend report")} — PDF preview</span>
       <span class="vt-spacer"></span>
       <button type="button" onclick="itPrint()">Save as PDF / Print</button>
       <button type="button" class="vt-close" onclick="window.close()">Close</button>
@@ -7409,6 +7422,7 @@ function rmOpenReport(title, sub, inner) {
     <h1>${esc(title)}</h1>
     <div class="sub">${esc(sub)}${prof.company ? " · " + esc(prof.company) : ""} · ${esc(new Date().toLocaleDateString())}</div>
     ${inner}
+    ${opts.script ? `<script>${opts.script}<\/script>` : ""}
     </body></html>`;
   w.document.open(); w.document.write(html); w.document.close();
 }
@@ -7431,12 +7445,13 @@ function rmPrintVehicle(v, range) {
     </div>
     <div class="sec"><h2>Repairs</h2>${repRows ? `<table class="t"><tr class="th"><td>Date</td><td>Description</td><td>Status</td><td class="amt">Cost</td></tr>${repRows}<tr class="tot"><td></td><td></td><td class="amt-lbl">Repairs total</td><td class="amt">${rmFmt(d.repTotal)}</td></tr></table>` : `<div class="muted">No repair tickets${none}.</div>`}</div>
     <div class="sec"><h2>Maintenance</h2>${maintRows ? `<table class="t"><tr class="th"><td>Date</td><td>Item</td><td>Odometer</td><td class="amt">Cost</td></tr>${maintRows}<tr class="tot"><td></td><td></td><td class="amt-lbl">Maintenance total</td><td class="amt">${rmFmt(d.maintTotal)}</td></tr></table>` : `<div class="muted">No maintenance costs recorded${none} — costs are logged at “Mark done” / “+ Cost” in the Maintenance Scheduler.</div>`}</div>
+    ${fgCardSection("vehicle", v.id, range)}
     <div class="sec"><h2>Summary</h2><table class="t">
       <tr><td class="lbl">Repairs</td><td class="amt">${rmFmt(d.repTotal)}</td></tr>
       <tr><td class="lbl">Maintenance</td><td class="amt">${rmFmt(d.maintTotal)}</td></tr>
       <tr class="tot"><td class="lbl">Total spent</td><td class="amt">${rmFmt(d.repTotal + d.maintTotal)}</td></tr>
     </table></div>`;
-  rmOpenReport("Repairs & Maintenance — " + (v.vehicleId || "Vehicle"), "Vehicle spend report · " + rmRangeSub(range), inner);
+  rmOpenReport("Repairs & Maintenance — " + (v.vehicleId || "Vehicle"), "Vehicle report · " + rmRangeSub(range), inner, { label: "Report" });
 }
 function rmPrintAllVehicles(range) {
   const list = getVehicles();
@@ -7477,6 +7492,7 @@ function rmPrintProperty(p, range) {
     <div class="sec"><h2>Repairs</h2>${repRows ? `<table class="t"><tr class="th"><td>Date</td><td>Description</td><td>Status</td><td class="amt">Cost</td></tr>${repRows}<tr class="tot"><td></td><td></td><td class="amt-lbl">Repairs total</td><td class="amt">${rmFmt(d.repTotal)}</td></tr></table>` : `<div class="muted">No repair tickets${none}.</div>`}</div>
     <div class="sec"><h2>Maintenance</h2>${maintRows ? `<table class="t"><tr class="th"><td>Date</td><td>Item</td><td class="amt">Cost</td></tr>${maintRows}<tr class="tot"><td class="amt-lbl" colspan="2">Maintenance total</td><td class="amt">${rmFmt(d.maintTotal)}</td></tr></table>` : `<div class="muted">No maintenance costs recorded${none} — costs are logged at “Mark done” / “+ Cost” in the Maintenance Scheduler.</div>`}</div>
     <div class="sec"><h2>Projects</h2>${projRows ? `<table class="t"><tr class="th"><td>Project</td><td>Status</td><td class="amt">Total cost</td><td class="amt">Paid</td></tr>${projRows}<tr class="tot"><td></td><td class="amt-lbl">Projects</td><td class="amt">${rmFmt(d.projTotal)}</td><td class="amt">${rmFmt(d.projPaid)}</td></tr></table>${range ? `<div class="muted" style="margin-top:6px;">“Paid” counts payments marked Paid with a due date in the selected period; “Total cost” is the project's full committed cost (all time).</div>` : ""}` : `<div class="muted">No projects.</div>`}</div>
+    ${fgCardSection("property", p.id, range)}
     <div class="sec"><h2>Summary</h2><table class="t">
       <tr><td class="lbl">Repairs</td><td class="amt">${rmFmt(d.repTotal)}</td></tr>
       <tr><td class="lbl">Maintenance</td><td class="amt">${rmFmt(d.maintTotal)}</td></tr>
@@ -7484,7 +7500,7 @@ function rmPrintProperty(p, range) {
       <tr class="tot"><td class="lbl">Total spent</td><td class="amt">${rmFmt(d.repTotal + d.maintTotal + d.projPaid)}</td></tr>
       <tr><td class="amt-lbl" colspan="2">Projects committed (total cost of all projects, all time): ${rmFmt(d.projTotal)}</td></tr>
     </table></div>`;
-  rmOpenReport("Repairs, Maintenance & Projects — " + (p.propertyId || "Property"), "Property spend report · " + rmRangeSub(range), inner);
+  rmOpenReport("Repairs, Maintenance & Projects — " + (p.propertyId || "Property"), "Property report · " + rmRangeSub(range), inner, { label: "Report" });
 }
 function rmPrintAllProperties(range) {
   const list = getProperties();
@@ -7500,6 +7516,88 @@ function rmPrintAllProperties(range) {
     </table>
     <div class="muted" style="margin-top:8px;">Projects committed (total cost of all projects, all time): ${rmFmt(pT)}. “Projects paid” counts payments marked Paid${range ? " with a due date in the selected period" : ""}.</div></div>`;
   rmOpenReport("Repairs, Maintenance & Projects — All Properties", "Property portfolio spend report · " + rmRangeSub(range), inner);
+}
+
+/* ---------- Flag report: flagged inspection items ----------
+   Pulls every "needs attention" / "defect" item from the inspections saved in the
+   chosen period (by inspection date), with any repair recorded on insp.resolved.
+   The per-card Report shows them as a section; the "Flag report" button on the
+   Vehicles / Properties page lists them for every vehicle / property in one
+   table whose columns can be sorted in the preview (the print keeps that order). */
+const FG_KIND = {
+  vehicle:  { module: "vehicle_inspections",  insps: id => vehicleInspections(id), list: () => getVehicles(),
+              name: v => v.vehicleId || "Vehicle", sub: v => v.makeModel || "", noun: "Vehicle", plural: "vehicles" },
+  property: { module: "property_inspections", insps: id => propInspections(id),   list: () => getProperties(),
+              name: p => p.propertyId || "Property", sub: p => p.address || "", noun: "Property", plural: "properties" }
+};
+/* Open defects first, then open attention items, then repaired; newest first within each. */
+const fgRank = r => r.fix ? 2 : (r.status === "defect" ? 0 : 1);
+const fgOrder = (a, b) => fgRank(a) - fgRank(b) || (a.when < b.when ? 1 : a.when > b.when ? -1 : 0);
+function fgRows(kind, entityId, range) {
+  const rows = [];
+  FG_KIND[kind].insps(entityId).forEach(insp => {
+    const when = insp.date || (insp.savedAt || "").slice(0, 10);
+    if (!rmInRange(when, range)) return;
+    if (!inspHasItems(insp)) {   // summary kept without its report (storage was full)
+      if (insp.flagged) rows.push({ when, inspector: insp.inspector || "", status: insp.result === "defect" ? "defect" : "attn",
+        label: insp.flagged + " flagged item" + (insp.flagged === 1 ? "" : "s"), desc: "Item details aren't stored on this device.", fix: null });
+      return;
+    }
+    inspFlagged(insp).forEach(({ it, fix }) => rows.push({ when, inspector: insp.inspector || "", status: it.status,
+      label: (it.category || "") + (it.item ? " — " + it.item : ""), desc: it.description || "", fix }));
+  });
+  return rows.sort(fgOrder);
+}
+const fgBadge = r => r.status === "defect" ? '<span class="fb defect">Defect</span>' : '<span class="fb attn">Needs attention</span>';
+const fgFixHtml = fix => fix
+  ? `<span class="fix"><b>✓ Repaired ${esc(fix.on || "")}${fix.by ? " by " + esc(fix.by) : ""}</b>${fix.note ? " — " + esc(fix.note) : ""}</span>`
+  : '<span class="muted">Open</span>';
+function fgCounts(rows) {
+  const open = rows.filter(r => !r.fix);
+  return { open: open.length, defects: open.filter(r => r.status === "defect").length, repaired: rows.length - open.length };
+}
+const fgCountsLine = c => `<div class="fcount"><b>${c.open}</b> open${c.defects ? ` (${c.defects} defect${c.defects === 1 ? "" : "s"})` : ""} · <b>${c.repaired}</b> repaired</div>`;
+function fgCardSection(kind, entityId, range) {
+  if (!can(FG_KIND[kind].module, "view")) return "";
+  const rows = fgRows(kind, entityId, range);
+  if (!rows.length) return `<div class="sec"><h2>Flagged inspection items</h2><div class="muted">No flagged inspection items${range ? " in this period" : ""}.</div></div>`;
+  const body = rows.map(r => `<tr><td>${esc(r.when || "—")}</td><td class="lbl">${esc(r.label)}${r.desc ? `<div class="docs">${esc(r.desc)}</div>` : ""}</td><td>${fgBadge(r)}</td><td>${fgFixHtml(r.fix)}</td></tr>`).join("");
+  return `<div class="sec"><h2>Flagged inspection items</h2>${fgCountsLine(fgCounts(rows))}
+    <table class="t"><tr class="th"><td>Inspected</td><td>Item</td><td>Status</td><td>Repair</td></tr>${body}</table></div>`;
+}
+/* Runs inside the report window: click a column heading to sort by it (again to reverse).
+   Ties keep the default order (data-i). */
+const FG_SORT_SCRIPT = `(function(){var t=document.getElementById('fgT');if(!t)return;var hs=t.querySelectorAll('th[data-col]');
+hs.forEach(function(h){h.querySelector('button').onclick=function(){var c=+h.dataset.col,asc=h.getAttribute('aria-sort')!=='ascending';
+var b=t.tBodies[0],rs=Array.prototype.slice.call(b.rows);rs.sort(function(x,y){var a=x.cells[c].dataset.s,z=y.cells[c].dataset.s;
+var r=a<z?-1:a>z?1:0;return r?(asc?r:-r):(x.dataset.i-y.dataset.i);});rs.forEach(function(r){b.appendChild(r);});
+hs.forEach(function(o){o.removeAttribute('aria-sort');o.querySelector('.arr').textContent='';});
+h.setAttribute('aria-sort',asc?'ascending':'descending');h.querySelector('.arr').textContent=asc?'▲':'▼';};});})();`;
+function fgPrintAll(kind, range) {
+  const KD = FG_KIND[kind];
+  const list = KD.list();
+  if (!list.length) { alert("Add a " + KD.noun.toLowerCase() + " first."); return; }
+  const rows = [];
+  list.forEach(e => fgRows(kind, e.id, range).forEach(r => rows.push(Object.assign({ eid: e.id, ename: KD.name(e), esub: KD.sub(e) }, r))));
+  rows.sort((a, b) => fgOrder(a, b) || a.ename.localeCompare(b.ename));
+  const withFlags = new Set(rows.map(r => r.eid)).size;
+  const th = (i, label) => `<th data-col="${i}" scope="col"><button type="button">${label}<span class="arr" aria-hidden="true"></span></button></th>`;
+  const key = v => esc(String(v || "").toLowerCase());
+  const body = rows.map((r, i) => `<tr data-i="${i}">
+      <td class="lbl" data-s="${key(r.ename)}">${esc(r.ename)}${r.esub ? `<div class="docs">${esc(r.esub)}</div>` : ""}</td>
+      <td data-s="${key(r.when)}">${esc(r.when || "—")}${r.inspector ? `<div class="docs">${esc(r.inspector)}</div>` : ""}</td>
+      <td data-s="${key(r.label)}">${esc(r.label)}${r.desc ? `<div class="docs">${esc(r.desc)}</div>` : ""}</td>
+      <td data-s="${fgRank(r)}">${fgBadge(r)}</td>
+      <td data-s="${r.fix ? "1" + key(r.fix.on) : "0"}">${fgFixHtml(r.fix)}</td></tr>`).join("");
+  const none = range ? " in this period" : "";
+  const inner = rows.length
+    ? `<div class="sec"><h2>Summary</h2>${fgCountsLine(fgCounts(rows))}<div class="muted">${withFlags} of ${list.length} ${KD.plural} have flagged items${none}.</div></div>
+       <div class="sec"><h2>Flagged items</h2><p class="muted no-print" style="margin:0 0 6px;font-size:12px;">Click a column heading to sort. The printout keeps the order shown.</p>
+       <table class="t" id="fgT"><thead><tr>${th(0, KD.noun)}${th(1, "Inspected")}${th(2, "Item")}${th(3, "Status")}${th(4, "Repair")}</tr></thead><tbody>${body}</tbody></table></div>`
+    : `<div class="sec"><div class="muted">No flagged inspection items${none}.</div></div>`;
+  rmOpenReport("Flagged Inspection Items — All " + (kind === "vehicle" ? "Vehicles" : "Properties"),
+    (kind === "vehicle" ? "Fleet" : "Property portfolio") + " flag report · " + rmRangeSub(range),
+    inner, { label: "Flag report", script: FG_SORT_SCRIPT });
 }
 
 /* ---------- boot ---------- */
